@@ -421,21 +421,6 @@ function formatNewsTimestamp(value) {
 function makeNewsCard(article, compact = false) {
   const card = document.createElement('article');
   card.className = compact ? 'home-news-item' : 'news-item';
-  if (typeof article.imageUrl === 'string') {
-    try {
-      if (new URL(article.imageUrl).protocol === 'https:') {
-        card.classList.add('has-news-image');
-        const image = document.createElement('img');
-        image.className = compact ? 'home-news-image' : 'news-item-image';
-        image.src = article.imageUrl;
-        image.alt = '';
-        image.loading = 'lazy';
-        image.decoding = 'async';
-        image.addEventListener('error', () => image.remove(), { once: true });
-        card.append(image);
-      }
-    } catch {}
-  }
   const meta = document.createElement('div');
   meta.className = 'news-item-meta';
   const publisher = document.createElement('span');
@@ -472,7 +457,7 @@ function renderNews() {
     empty.className = 'news-empty';
     const index = document.createElement('span'); index.className = 'news-empty-index'; index.textContent = `FIELD NOTES / ${String(newsArticles.length).padStart(2, '0')}`;
     const title = document.createElement('p'); title.textContent = '조건에 맞는 뉴스가 없습니다.';
-    const detail = document.createElement('span'); detail.textContent = '새 소식이 수집되면 제목과 원문 링크를 이곳에 표시합니다.';
+    const detail = document.createElement('span'); detail.textContent = '출처의 공개 이용 조건이 확인된 뉴스만 제목과 원문 링크로 표시합니다.';
     empty.append(index, title, detail); newsUI.list.append(empty);
   } else {
     filtered.forEach((article) => newsUI.list.append(makeNewsCard(article)));
@@ -480,7 +465,7 @@ function renderNews() {
   newsUI.home.replaceChildren();
   if (!newsArticles.length) {
     const empty = document.createElement('p'); empty.className = 'news-loading';
-    empty.textContent = '수집된 뉴스가 없습니다. 새 피드 확인 후 여기에 표시됩니다.';
+    empty.textContent = '현재 공개 이용 조건이 확인된 뉴스 피드가 없습니다.';
     newsUI.home.append(empty);
   } else {
     newsArticles.slice(0, 4).forEach((article) => newsUI.home.append(makeNewsCard(article, true)));
