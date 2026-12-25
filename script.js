@@ -777,6 +777,15 @@ function newsEmptyBlock(indexText, titleText, detailText, extraClass = '') {
   const title = document.createElement('p'); title.textContent = titleText;
   const detail = document.createElement('span'); detail.textContent = detailText;
   block.append(index, title, detail);
+  if (extraClass === 'news-empty-real' || extraClass === 'news-empty-home') {
+    const sourceLink = document.createElement('a');
+    sourceLink.className = 'news-source-link';
+    sourceLink.href = 'https://www.allkpop.com/hub/group/rescene';
+    sourceLink.target = '_blank';
+    sourceLink.rel = 'noopener noreferrer';
+    sourceLink.textContent = 'allkpop RESCENE 보도 페이지 열기 ↗';
+    block.append(sourceLink);
+  }
   return block;
 }
 function newsErrorBlock(scope) {
@@ -831,7 +840,7 @@ function renderHomeNews() {
   if (newsStatus === 'loading') { newsUI.home.append(newsMessage('news-loading', '최신 뉴스를 불러오는 중입니다.')); return; }
   if (newsStatus === 'error') { newsUI.home.append(newsErrorBlock('home')); return; }
   if (!newsArticles.length) {
-    newsUI.home.append(newsEmptyBlock('FIELD NOTES / 00', '공개 이용이 확인된 뉴스가 아직 없습니다.', '새 소식이 준비되면 최신 4건을 이곳에 먼저 보여드립니다.', 'news-empty-home'));
+    newsUI.home.append(newsEmptyBlock('FIELD NOTES / 00', '자동으로 표시할 수 있는 공개 뉴스 피드가 없습니다.', '언론사의 원문 페이지에서 RESCENE 관련 보도를 확인할 수 있습니다.', 'news-empty-home'));
     return;
   }
   newsArticles.slice(0, 4).forEach((article) => newsUI.home.append(makeNewsCard(article, true)));
@@ -856,7 +865,7 @@ function renderNews() {
   } else if (newsStatus === 'error') {
     newsUI.list.append(newsErrorBlock('list'));
   } else if (!total) {
-    newsUI.list.append(newsEmptyBlock('FIELD NOTES / 00', '공개된 뉴스가 아직 없습니다.', '공개 이용이 확인된 언론 보도의 제목과 원문 링크가 준비되면 이곳에 날짜순으로 표시됩니다.', 'news-empty-real'));
+    newsUI.list.append(newsEmptyBlock('FIELD NOTES / 00', '자동으로 표시할 수 있는 공개 뉴스 피드가 없습니다.', '허가된 피드가 제공되면 제목과 언론사, 날짜, 원문 링크를 이곳에 표시합니다.', 'news-empty-real'));
   } else if (!filtered.length) {
     newsUI.list.append(newsEmptyBlock(`FILTERED / 00 · TOTAL ${String(total).padStart(2, '0')}`, '조건에 맞는 뉴스가 없습니다.', '검색어나 언론사·기간 필터를 바꿔 다시 확인해 주세요.', 'news-empty-filter'));
   } else {
