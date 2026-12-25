@@ -174,6 +174,11 @@ document.querySelector('.search-submit').addEventListener('click', runSearch);
 searchInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') runSearch(); });
 const scheduleTypes = new Set(['MUSIC SHOW', 'LIVE', 'CONTENT', 'EVENT', 'RELEASE']);
 const scheduleUI = {
+  section: document.querySelector('#schedule'),
+  dashboard: document.querySelector('.schedule-dashboard'),
+  toolbar: document.querySelector('.schedule-toolbar'),
+  filters: document.querySelector('.schedule-filters'),
+  monthNote: document.querySelector('#schedule-month-note'),
   home: document.querySelector('#home-schedule-items'),
   count: document.querySelector('#schedule-count'),
   monthLabel: document.querySelector('#schedule-month-label'),
@@ -184,15 +189,24 @@ const scheduleUI = {
   period: document.querySelector('#schedule-period')
 };
 let officialSchedule = [];
+let scheduleStatus = 'loading';
 let scheduleView = 'calendar';
 let selectedScheduleDate = null;
+let selectedScheduleId = null;
+let scheduleRequestId = 0;
 const todaySeoul = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const scheduleMonth = new Date(Number(todaySeoul.slice(0, 4)), Number(todaySeoul.slice(5, 7)) - 1, 1);
 
+function isSafeHttpsUrl(value) {
+  if (typeof value !== 'string') return false;
+  try { return new URL(value).protocol === 'https:'; } catch { return false; }
+}
 function scheduleDateLabel(iso, options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' }) {
   if (!iso) return '';
   return new Intl.DateTimeFormat('ko-KR', options).format(new Date(iso + 'T12:00:00+09:00'));
 }
+function scheduleMonthKey(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
+function scheduleMonthLabel(date) { return new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' }).format(date); }
 function scheduleTime(event) { return event.startTime ? event.startTime + ' KST' : ''; }
 function scheduleIsUndated(event) { return event.dateStatus === 'unconfirmed' || !event.date; }
 function scheduleCompare(a, b) {
@@ -218,39 +232,109 @@ function createScheduleMeta(event) {
   });
   return meta;
 }
+function resetScheduleSelection() {
+  selectedScheduleDate = null;
+  selectedScheduleId = null;
+  if (scheduleUI.detail) scheduleUI.detail.replaceChildren();
+}
 function showScheduleDetail(event) {
   scheduleUI.detail.replaceChildren();
-  const card = document.createElement('article'); card.className = 'schedule-detail-card';
+  const card = document.createElement('article');
+  card.className = 'schedule-detail-card';
+  card.dataset.eventId = event.id;
+
+  const top = document.createElement('div'); top.className = 'schedule-detail-top';
   const eyebrow = document.createElement('div'); eyebrow.className = 'eyebrow'; eyebrow.textContent = event.type;
+  const badge = document.createElement('span');
+  const confirmed = Boolean(event.date) && event.dateStatus === 'confirmed';
+  badge.className = 'schedule-badge ' + (confirmed ? 'is-confirmed' : 'is-tentative');
+  badge.textContent = confirmed ? '날짜 확정' : (event.date ? '날짜 미확정' : '날짜 미정');
+  top.append(eyebrow, badge);
+
   const title = document.createElement('h3'); title.textContent = event.title;
-  card.append(eyebrow, title, createScheduleMeta(event));
-  if (event.sourceUrl && /^https:\/\//i.test(event.sourceUrl)) {
-    const source = document.createElement('a'); source.href = event.sourceUrl; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = '공식 출처 열기 ↗'; card.append(source);
+
+  const facts = document.createElement('dl'); facts.className = 'schedule-detail-facts';
+  const rows = [
+    ['날짜', event.date ? scheduleDateLabel(event.date, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Seoul' }) : '미정'],
+    ['시간', event.startTime ? event.startTime + ' KST' : '미정'],
+    ['유형', event.type],
+    ['장소', event.venue || '미정']
+  ];
+  rows.forEach(([label, value]) => {
+    const fact = document.createElement('div'); fact.className = 'schedule-fact';
+    const term = document.createElement('dt'); term.textContent = label;
+    const detail = document.createElement('dd'); detail.textContent = value;
+    if (value === '미정') detail.classList.add('is-unconfirmed');
+    fact.append(term, detail); facts.append(fact);
+  });
+
+  card.append(top, title, facts);
+  if (isSafeHttpsUrl(event.sourceUrl)) {
+    const footer = document.createElement('div'); footer.className = 'schedule-detail-footer';
+    const host = document.createElement('span'); host.className = 'schedule-detail-source';
+    host.textContent = new URL(event.sourceUrl).hostname.replace(/^www\./, '');
+    const source = document.createElement('a');
+    source.href = event.sourceUrl; source.target = '_blank'; source.rel = 'noopener noreferrer';
+    source.textContent = '공식 출처에서 확인하기 ↗';
+    source.setAttribute('aria-label', event.title + ' 공식 출처 새 탭에서 열기');
+    footer.append(host, source); card.append(footer);
   }
   scheduleUI.detail.append(card);
 }
+function showScheduleDateDetail(iso, events) {
+  scheduleUI.detail.replaceChildren();
+  const group = document.createElement('div'); group.className = 'schedule-date-detail';
+  const heading = document.createElement('h3');
+  heading.textContent = scheduleDateLabel(iso, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Seoul' }) + ' 일정';
+  group.append(heading);
+  events.forEach((event) => { const button = scheduleEventButton(event); button.classList.add('schedule-detail-event'); group.append(button); });
+  scheduleUI.detail.append(group);
+}
+function showScheduleDateEmpty() {
+  scheduleUI.detail.replaceChildren();
+  const empty = document.createElement('div'); empty.className = 'schedule-detail-empty';
+  empty.textContent = '선택한 날짜에 등록된 공식 일정이 없습니다.';
+  scheduleUI.detail.append(empty);
+}
+function showScheduleDetailPlaceholder() {
+  if (scheduleUI.detail.children.length) return;
+  const empty = document.createElement('div'); empty.className = 'schedule-detail-empty';
+  empty.textContent = '일정을 선택하면 날짜, 시간, 장소와 공식 출처가 이곳에 표시됩니다.';
+  scheduleUI.detail.append(empty);
+}
 function scheduleEventButton(event) {
-  const button = document.createElement('button'); button.type = 'button'; button.className = 'schedule-event-chip'; button.textContent = event.title;
-  button.addEventListener('click', (e) => { e.stopPropagation(); selectedScheduleDate = event.date; showScheduleDetail(event); });
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'schedule-event-chip';
+  button.textContent = event.title; button.title = event.title;
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectedScheduleDate = event.date || null;
+    selectedScheduleId = event.id;
+    renderSchedule();
+    showScheduleDetail(event);
+  });
   return button;
 }
 function renderScheduleCalendar(events) {
   scheduleUI.calendar.replaceChildren();
   const year = scheduleMonth.getFullYear(), month = scheduleMonth.getMonth();
-  scheduleUI.monthLabel.textContent = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' }).format(scheduleMonth);
+  scheduleUI.monthLabel.textContent = scheduleMonthLabel(scheduleMonth);
   const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
   weekdays.forEach((day) => { const label = document.createElement('div'); label.className = 'schedule-weekday'; label.textContent = day; scheduleUI.calendar.append(label); });
   const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  for (let i = 0; i < firstWeekday; i++) { const blank = document.createElement('div'); blank.className = 'schedule-day is-blank'; scheduleUI.calendar.append(blank); }
+  for (let i = 0; i < firstWeekday; i++) { const blank = document.createElement('div'); blank.className = 'schedule-day is-blank'; blank.setAttribute('aria-hidden', 'true'); scheduleUI.calendar.append(blank); }
   for (let day = 1; day <= daysInMonth; day++) {
     const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const cell = document.createElement('div'); cell.className = 'schedule-day';
+    const cell = document.createElement('div'); cell.className = 'schedule-day'; cell.dataset.date = iso;
     if (iso === todaySeoul) cell.classList.add('is-today');
     if (iso === selectedScheduleDate) cell.classList.add('is-selected');
-    const dateButton = document.createElement('button'); dateButton.type = 'button'; dateButton.className = 'schedule-day-number'; dateButton.textContent = String(day); dateButton.setAttribute('aria-label', scheduleDateLabel(iso));
-    cell.append(dateButton);
     const daily = events.filter((event) => event.date === iso);
+    if (daily.length) cell.classList.add('has-events');
+    const dateButton = document.createElement('button');
+    dateButton.type = 'button'; dateButton.className = 'schedule-day-number'; dateButton.textContent = String(day);
+    dateButton.setAttribute('aria-label', scheduleDateLabel(iso, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Seoul' }) + (daily.length ? `, 일정 ${daily.length}개` : ', 일정 없음'));
+    cell.append(dateButton);
     if (daily.length) {
       const markers = document.createElement('div'); markers.className = 'schedule-day-events';
       daily.slice(0, 2).forEach((event) => markers.append(scheduleEventButton(event)));
@@ -259,63 +343,135 @@ function renderScheduleCalendar(events) {
     }
     dateButton.addEventListener('click', () => {
       selectedScheduleDate = iso;
-      const onDate = daily;
-      if (onDate.length === 1) showScheduleDetail(onDate[0]);
-      else if (onDate.length > 1) {
-        scheduleUI.detail.replaceChildren();
-        const group = document.createElement('div'); group.className = 'schedule-date-detail';
-        const heading = document.createElement('h3'); heading.textContent = scheduleDateLabel(iso) + ' 일정'; group.append(heading);
-        onDate.forEach((event) => { const button = scheduleEventButton(event); button.classList.add('schedule-detail-event'); group.append(button); });
-        scheduleUI.detail.append(group);
-      }
-      else { scheduleUI.detail.innerHTML = '<div class="schedule-detail-empty">선택한 날짜에 등록된 공식 일정이 없습니다.</div>'; }
+      selectedScheduleId = daily.length === 1 ? daily[0].id : null;
       renderScheduleCalendar(events);
+      if (daily.length === 1) showScheduleDetail(daily[0]);
+      else if (daily.length > 1) showScheduleDateDetail(iso, daily);
+      else showScheduleDateEmpty();
     });
     scheduleUI.calendar.append(cell);
   }
   const remainder = (firstWeekday + daysInMonth) % 7;
-  if (remainder) for (let i = remainder; i < 7; i++) { const blank = document.createElement('div'); blank.className = 'schedule-day is-blank'; scheduleUI.calendar.append(blank); }
+  if (remainder) for (let i = remainder; i < 7; i++) { const blank = document.createElement('div'); blank.className = 'schedule-day is-blank'; blank.setAttribute('aria-hidden', 'true'); scheduleUI.calendar.append(blank); }
 }
 function renderScheduleList(events, heading = '') {
   scheduleUI.list.replaceChildren();
   if (heading) { const h = document.createElement('h3'); h.className = 'schedule-list-heading'; h.textContent = heading; scheduleUI.list.append(h); }
-  if (!events.length) { const empty = document.createElement('p'); empty.className = 'schedule-list-empty'; empty.textContent = '이 조건에 해당하는 공식 일정이 없습니다.'; scheduleUI.list.append(empty); return; }
+  if (!events.length) {
+    const empty = document.createElement('p'); empty.className = 'schedule-list-empty';
+    empty.textContent = '이 조건에 해당하는 공식 일정이 없습니다.';
+    scheduleUI.list.append(empty); return;
+  }
   events.forEach((event) => {
     const row = document.createElement('button'); row.type = 'button'; row.className = 'schedule-list-row';
-    const date = document.createElement('span'); date.className = 'schedule-list-date'; date.textContent = event.date ? scheduleDateLabel(event.date, { month: 'short', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' }) : '날짜 미정';
+    row.dataset.eventId = event.id;
+    if (event.id === selectedScheduleId) row.classList.add('is-selected');
+    const date = document.createElement('span'); date.className = 'schedule-list-date';
+    date.textContent = event.date ? scheduleDateLabel(event.date, { year: 'numeric', month: 'short', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' }) : '날짜 미정';
     const info = document.createElement('span'); info.className = 'schedule-list-info';
     const title = document.createElement('strong'); title.textContent = event.title;
     info.append(title, createScheduleMeta(event)); row.append(date, info);
-    row.addEventListener('click', () => showScheduleDetail(event)); scheduleUI.list.append(row);
+    row.addEventListener('click', () => {
+      selectedScheduleDate = event.date || null;
+      selectedScheduleId = event.id;
+      renderSchedule();
+      showScheduleDetail(event);
+    });
+    scheduleUI.list.append(row);
   });
 }
-function renderSchedule() {
-  if (!scheduleUI.home) return;
-  const events = getFilteredSchedule();
-  const period = scheduleUI.period.value;
-  const dateFiltered = events.filter((event) => event.date);
-  const undated = officialSchedule.filter((event) => scheduleIsUndated(event) && (scheduleUI.type.value === 'all' || event.type === scheduleUI.type.value)).sort(scheduleCompare);
-  scheduleUI.count.textContent = `${events.length}개 일정`;
-  if (period === 'undated') {
-    scheduleUI.monthLabel.textContent = '날짜 미정 일정';
-    scheduleUI.calendar.hidden = true; scheduleUI.list.hidden = false;
-    renderScheduleList(undated);
-  } else if (scheduleView === 'calendar') {
-    scheduleUI.calendar.hidden = false; scheduleUI.list.hidden = true; renderScheduleCalendar(dateFiltered);
-  } else {
-    scheduleUI.calendar.hidden = true; scheduleUI.list.hidden = false; renderScheduleList(events);
+function scheduleStatePanel(kind, title, detail, actionLabel = '') {
+  const panel = document.createElement('div');
+  panel.className = 'schedule-state is-' + kind;
+  panel.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  const mark = document.createElement('span'); mark.className = 'schedule-state-mark'; mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = kind === 'error' ? '!' : (kind === 'loading' ? '◌' : '✳');
+  const copy = document.createElement('div');
+  const strong = document.createElement('strong'); strong.textContent = title;
+  const note = document.createElement('span'); note.textContent = detail;
+  copy.append(strong, note);
+  panel.append(mark, copy);
+  if (actionLabel) {
+    const action = document.createElement('button'); action.type = 'button'; action.className = 'schedule-state-action'; action.textContent = actionLabel;
+    action.addEventListener('click', () => loadOfficialSchedule());
+    panel.append(action);
   }
-  if (!scheduleUI.detail.children.length) scheduleUI.detail.innerHTML = '<div class="schedule-detail-empty">일정을 선택하면 확인된 상세 정보와 공식 출처가 표시됩니다.</div>';
-  document.querySelectorAll('[data-schedule-view]').forEach((button) => {
-    const active = button.dataset.scheduleView === scheduleView; button.setAttribute('aria-pressed', String(active)); button.classList.toggle('active', active);
-  });
-  renderHomeSchedule();
+  return panel;
+}
+function setScheduleStateView(kind, title, detail, actionLabel = '') {
+  scheduleUI.dashboard.querySelectorAll('.schedule-state').forEach((node) => node.remove());
+  if (scheduleUI.toolbar) scheduleUI.toolbar.hidden = true;
+  if (scheduleUI.filters) scheduleUI.filters.hidden = true;
+  if (scheduleUI.monthNote) scheduleUI.monthNote.hidden = true;
+  scheduleUI.calendar.hidden = true;
+  scheduleUI.list.hidden = true;
+  scheduleUI.detail.hidden = true;
+  scheduleUI.detail.replaceChildren();
+  scheduleUI.calendar.before(scheduleStatePanel(kind, title, detail, actionLabel));
+}
+function clearScheduleStateView() {
+  scheduleUI.dashboard.querySelectorAll('.schedule-state').forEach((node) => node.remove());
+  if (scheduleUI.toolbar) scheduleUI.toolbar.hidden = false;
+  if (scheduleUI.filters) scheduleUI.filters.hidden = false;
+  scheduleUI.detail.hidden = false;
+}
+function nearestScheduleMonth(events, from) {
+  const dated = events.filter((event) => event.date && event.dateStatus === 'confirmed').sort(scheduleCompare);
+  if (!dated.length) return null;
+  const fromKey = scheduleMonthKey(from);
+  const target = dated.find((event) => event.date.slice(0, 7) >= fromKey) || dated[dated.length - 1];
+  return new Date(Number(target.date.slice(0, 4)), Number(target.date.slice(5, 7)) - 1, 1);
+}
+function updateScheduleMonthNote(monthEvents, datedEvents, filteredCount) {
+  const note = scheduleUI.monthNote;
+  if (!note) return;
+  note.replaceChildren();
+  if (monthEvents.length) { note.hidden = true; return; }
+  if (filteredCount === 0) {
+    const none = document.createElement('span');
+    none.textContent = '선택한 조건에 맞는 일정이 없습니다. 일정 구분이나 기간을 바꿔 다시 확인해 주세요.';
+    note.append(none); note.hidden = false; return;
+  }
+  const text = document.createElement('span');
+  text.textContent = `${scheduleMonthLabel(scheduleMonth)}에는 등록된 일정이 없습니다.`;
+  note.append(text);
+  const target = nearestScheduleMonth(datedEvents, scheduleMonth);
+  if (target) {
+    const jump = document.createElement('button'); jump.type = 'button'; jump.className = 'schedule-month-jump';
+    jump.textContent = `${scheduleMonthLabel(target)} 일정 보기 →`;
+    jump.addEventListener('click', () => {
+      scheduleMonth.setFullYear(target.getFullYear(), target.getMonth(), 1);
+      resetScheduleSelection();
+      renderSchedule();
+    });
+    note.append(jump);
+  }
+  note.hidden = false;
 }
 function renderHomeSchedule() {
+  if (!scheduleUI.home) return;
+  scheduleUI.home.replaceChildren();
+  if (scheduleStatus === 'loading') {
+    const message = document.createElement('p'); message.className = 'schedule-loading';
+    message.textContent = '공식 일정을 불러오는 중입니다.';
+    scheduleUI.home.append(message); return;
+  }
+  if (scheduleStatus === 'error') {
+    const wrap = document.createElement('div'); wrap.className = 'home-schedule-state is-error'; wrap.setAttribute('role', 'alert');
+    const message = document.createElement('p'); message.textContent = '공식 일정 데이터에 연결할 수 없습니다.';
+    const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'home-schedule-retry'; retry.textContent = '다시 불러오기';
+    retry.addEventListener('click', () => loadOfficialSchedule());
+    wrap.append(message, retry); scheduleUI.home.append(wrap); return;
+  }
+  if (!officialSchedule.length) {
+    const wrap = document.createElement('div'); wrap.className = 'home-schedule-state is-empty';
+    const message = document.createElement('p'); message.textContent = '등록된 공식 일정이 아직 없습니다.';
+    const note = document.createElement('small'); note.textContent = '공식 출처가 확인된 일정이 준비되면 날짜순으로 이곳에 표시됩니다.';
+    wrap.append(message, note); scheduleUI.home.append(wrap); return;
+  }
   const today = officialSchedule.filter((event) => event.date === todaySeoul).sort(scheduleCompare);
   const upcoming = officialSchedule.filter((event) => event.date && event.date > todaySeoul).sort(scheduleCompare).slice(0, 2);
   const undated = officialSchedule.filter(scheduleIsUndated).sort(scheduleCompare);
-  scheduleUI.home.replaceChildren();
   const columns = [
     { label: 'TODAY', events: today, empty: '오늘 등록된 일정이 없습니다.' },
     { label: 'UP NEXT', events: upcoming, empty: '다가오는 확정 일정이 없습니다.' },
@@ -325,50 +481,139 @@ function renderHomeSchedule() {
     const block = document.createElement('div'); block.className = 'home-schedule-block';
     const label = document.createElement('span'); label.className = 'home-schedule-label'; label.textContent = column.label; block.append(label);
     if (column.events.length) column.events.forEach((event) => {
-      const item = document.createElement('button'); item.type = 'button'; item.className = 'home-schedule-event';
+      const item = document.createElement('button'); item.type = 'button'; item.className = 'home-schedule-event'; item.title = event.title;
       const title = document.createElement('strong'); title.textContent = event.title;
-      const meta = document.createElement('small'); meta.textContent = [event.date ? scheduleDateLabel(event.date, { month:'short', day:'numeric', timeZone:'Asia/Seoul' }) : '날짜 미정', scheduleTime(event), event.type].filter(Boolean).join(' · ');
-      item.append(title, meta); item.addEventListener('click', () => {
+      const meta = document.createElement('small');
+      meta.textContent = [event.date ? scheduleDateLabel(event.date, { month: 'short', day: 'numeric', timeZone: 'Asia/Seoul' }) : '날짜 미정', scheduleTime(event), event.type].filter(Boolean).join(' · ');
+      item.append(title, meta);
+      item.addEventListener('click', () => {
         scheduleUI.type.value = 'all';
-        if (scheduleIsUndated(event)) { scheduleUI.period.value = 'undated'; scheduleView = 'list'; }
-        else { scheduleUI.period.value = 'upcoming'; scheduleView = 'calendar'; scheduleMonth.setFullYear(Number(event.date.slice(0, 4)), Number(event.date.slice(5, 7)) - 1, 1); selectedScheduleDate = event.date; }
-        renderSchedule(); showScheduleDetail(event); document.querySelector('#schedule').scrollIntoView({ behavior: 'smooth' });
-      }); block.append(item);
+        if (scheduleIsUndated(event)) {
+          scheduleUI.period.value = 'undated'; scheduleView = 'list';
+          selectedScheduleDate = null; selectedScheduleId = event.id;
+        } else {
+          scheduleUI.period.value = 'all'; scheduleView = 'calendar';
+          scheduleMonth.setFullYear(Number(event.date.slice(0, 4)), Number(event.date.slice(5, 7)) - 1, 1);
+          selectedScheduleDate = event.date; selectedScheduleId = event.id;
+        }
+        scheduleUI.detail.replaceChildren();
+        renderSchedule();
+        showScheduleDetail(event);
+        scheduleUI.section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      block.append(item);
     }); else { const empty = document.createElement('p'); empty.textContent = column.empty; block.append(empty); }
     scheduleUI.home.append(block);
   });
 }
+function renderSchedule() {
+  if (!scheduleUI.home || !scheduleUI.calendar) return;
+  renderHomeSchedule();
+  if (scheduleStatus === 'loading') {
+    scheduleUI.dashboard.dataset.state = 'loading';
+    scheduleUI.count.textContent = '불러오는 중';
+    setScheduleStateView('loading', '공식 일정을 불러오는 중입니다.', 'data/schedule.json에서 확인된 일정을 정리하고 있습니다.');
+    return;
+  }
+  if (scheduleStatus === 'error') {
+    scheduleUI.dashboard.dataset.state = 'error';
+    scheduleUI.count.textContent = '불러오기 실패';
+    setScheduleStateView('error', '일정 데이터를 불러오지 못했습니다.', 'data/schedule.json에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.', '다시 불러오기');
+    return;
+  }
+  if (!officialSchedule.length) {
+    scheduleUI.dashboard.dataset.state = 'empty';
+    scheduleUI.count.textContent = '0개 일정';
+    setScheduleStateView('empty', '등록된 공식 일정이 아직 없습니다.', '공식 출처가 확인된 일정이 준비되면 날짜순으로 이곳에 표시됩니다.');
+    return;
+  }
+
+  clearScheduleStateView();
+  scheduleUI.dashboard.dataset.state = 'ready';
+  const events = getFilteredSchedule();
+  const type = scheduleUI.type.value, period = scheduleUI.period.value;
+  const total = officialSchedule.length;
+  scheduleUI.count.textContent = events.length === total ? `${total}개 일정` : `${events.length}개 일정 · 전체 ${total}개`;
+  document.querySelectorAll('[data-schedule-view]').forEach((button) => {
+    const active = button.dataset.scheduleView === scheduleView;
+    button.setAttribute('aria-pressed', String(active));
+    button.classList.toggle('active', active);
+  });
+
+  if (period === 'undated') {
+    scheduleUI.monthLabel.textContent = '날짜 미정 일정';
+    scheduleUI.calendar.hidden = true; scheduleUI.list.hidden = false;
+    if (scheduleUI.monthNote) scheduleUI.monthNote.hidden = true;
+    renderScheduleList(events, '날짜 미정 일정');
+  } else if (scheduleView === 'calendar') {
+    scheduleUI.calendar.hidden = false; scheduleUI.list.hidden = true;
+    const datedEvents = events.filter((event) => event.date && event.dateStatus === 'confirmed');
+    renderScheduleCalendar(datedEvents);
+    const monthKey = scheduleMonthKey(scheduleMonth);
+    const monthEvents = datedEvents.filter((event) => event.date.slice(0, 7) === monthKey);
+    updateScheduleMonthNote(monthEvents, datedEvents, events.length);
+  } else {
+    scheduleUI.calendar.hidden = true; scheduleUI.list.hidden = false;
+    scheduleUI.monthLabel.textContent = scheduleMonthLabel(scheduleMonth);
+    if (scheduleUI.monthNote) scheduleUI.monthNote.hidden = true;
+    renderScheduleList(events);
+  }
+  showScheduleDetailPlaceholder();
+}
+function normalizeScheduleEvent(event) {
+  if (!event || typeof event !== 'object') return null;
+  const validDate = event.date === null || (typeof event.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(event.date) && !Number.isNaN(Date.parse(event.date + 'T00:00:00Z')) && new Date(event.date + 'T00:00:00Z').toISOString().slice(0, 10) === event.date);
+  const validTime = event.startTime === null || (typeof event.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(event.startTime));
+  if (typeof event.id !== 'string' || !event.id.trim() || typeof event.title !== 'string' || !event.title.trim() || !scheduleTypes.has(event.type) || !validDate || !validTime || !isSafeHttpsUrl(event.sourceUrl) || (event.venue !== null && typeof event.venue !== 'string')) return null;
+  return {
+    id: event.id.trim(), date: event.date,
+    dateStatus: event.date ? (event.dateStatus === 'unconfirmed' ? 'unconfirmed' : 'confirmed') : 'unconfirmed',
+    startTime: event.startTime, title: event.title.trim(), type: event.type,
+    venue: event.venue ? event.venue.trim() : null, sourceUrl: event.sourceUrl
+  };
+}
 async function loadOfficialSchedule() {
+  const requestId = ++scheduleRequestId;
+  scheduleStatus = 'loading';
+  renderSchedule();
   try {
-    const response = await fetch('data/schedule.json', { cache: 'no-store' });
+    const response = await fetch('data/schedule.json', { cache: 'no-store', headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const payload = await response.json();
-    const entries = Array.isArray(payload) ? payload : payload.events;
+    const entries = Array.isArray(payload) ? payload : payload && payload.events;
     if (!Array.isArray(entries)) throw new Error('schedule.json must contain an events array');
-    officialSchedule = entries.map((event) => {
-      if (!event || typeof event !== 'object') return null;
-      const validDate = event.date === null || (typeof event.date === 'string' && event.date.length === 10 && !Number.isNaN(Date.parse(event.date + 'T00:00:00Z')) && new Date(event.date + 'T00:00:00Z').toISOString().slice(0, 10) === event.date);
-      const validTime = event.startTime === null || (typeof event.startTime === 'string' && /^\d{2}:\d{2}$/.test(event.startTime) && Number(event.startTime.slice(0, 2)) < 24 && Number(event.startTime.slice(3)) < 60);
-      let validSource = false;
-      try { validSource = new URL(event.sourceUrl).protocol === 'https:'; } catch {}
-      if (typeof event.id !== 'string' || typeof event.title !== 'string' || !scheduleTypes.has(event.type) || !validDate || !validTime || !validSource || (event.venue !== null && typeof event.venue !== 'string')) return null;
-      return { ...event, dateStatus: event.date ? 'confirmed' : 'unconfirmed' };
-    }).filter(Boolean);
+    if (requestId !== scheduleRequestId) return;
+    officialSchedule = entries.map(normalizeScheduleEvent).filter(Boolean);
     if (officialSchedule.length !== entries.length) console.warn('Some invalid schedule entries were skipped.');
+    scheduleStatus = 'ready';
+    const dated = officialSchedule.filter((event) => event.date && event.dateStatus === 'confirmed');
+    const monthsWithEvents = new Set(dated.map((event) => event.date.slice(0, 7)));
+    if (dated.length && !monthsWithEvents.has(scheduleMonthKey(scheduleMonth))) {
+      const target = nearestScheduleMonth(dated, new Date(Number(todaySeoul.slice(0, 4)), Number(todaySeoul.slice(5, 7)) - 1, 1));
+      if (target) scheduleMonth.setFullYear(target.getFullYear(), target.getMonth(), 1);
+    }
+    resetScheduleSelection();
     renderSchedule();
   } catch (error) {
+    if (requestId !== scheduleRequestId) return;
     console.error('Could not load official schedule JSON:', error);
-    scheduleUI.count.textContent = '일정을 불러오지 못했습니다';
-    scheduleUI.home.replaceChildren();
-    const message = document.createElement('p'); message.className = 'schedule-list-empty'; message.textContent = '일정 데이터에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.'; scheduleUI.home.append(message);
-    scheduleUI.calendar.hidden = true; scheduleUI.list.hidden = false; renderScheduleList([]);
+    officialSchedule = [];
+    scheduleStatus = 'error';
+    resetScheduleSelection();
+    renderSchedule();
   }
 }
-document.querySelector('#schedule-prev').addEventListener('click', () => { scheduleMonth.setMonth(scheduleMonth.getMonth() - 1); selectedScheduleDate = null; scheduleUI.detail.replaceChildren(); renderSchedule(); });
-document.querySelector('#schedule-next').addEventListener('click', () => { scheduleMonth.setMonth(scheduleMonth.getMonth() + 1); selectedScheduleDate = null; scheduleUI.detail.replaceChildren(); renderSchedule(); });
-document.querySelector('#schedule-today').addEventListener('click', () => { scheduleMonth.setFullYear(Number(todaySeoul.slice(0,4)), Number(todaySeoul.slice(5,7)) - 1, 1); selectedScheduleDate = todaySeoul; renderSchedule(); });
-document.querySelectorAll('[data-schedule-view]').forEach((button) => button.addEventListener('click', () => { scheduleView = button.dataset.scheduleView; renderSchedule(); }));
-scheduleUI.type.addEventListener('change', renderSchedule); scheduleUI.period.addEventListener('change', renderSchedule);
+document.querySelector('#schedule-prev').addEventListener('click', () => { scheduleMonth.setMonth(scheduleMonth.getMonth() - 1); resetScheduleSelection(); renderSchedule(); });
+document.querySelector('#schedule-next').addEventListener('click', () => { scheduleMonth.setMonth(scheduleMonth.getMonth() + 1); resetScheduleSelection(); renderSchedule(); });
+document.querySelector('#schedule-today').addEventListener('click', () => {
+  scheduleMonth.setFullYear(Number(todaySeoul.slice(0, 4)), Number(todaySeoul.slice(5, 7)) - 1, 1);
+  resetScheduleSelection();
+  selectedScheduleDate = todaySeoul;
+  renderSchedule();
+});
+document.querySelectorAll('[data-schedule-view]').forEach((button) => button.addEventListener('click', () => { scheduleView = button.dataset.scheduleView; resetScheduleSelection(); renderSchedule(); }));
+scheduleUI.type.addEventListener('change', () => { resetScheduleSelection(); renderSchedule(); });
+scheduleUI.period.addEventListener('change', () => { resetScheduleSelection(); renderSchedule(); });
 loadOfficialSchedule();
 
 // The collector stores headline metadata and links readers to the publisher's article.
@@ -376,24 +621,32 @@ const newsUI = {
   list: document.querySelector('#news-list'), home: document.querySelector('#home-latest-list'),
   keyword: document.querySelector('#news-keyword'), publisher: document.querySelector('#news-publisher'),
   period: document.querySelector('#news-period'), updated: document.querySelector('#news-updated'),
+  refresh: document.querySelector('#news-refresh'),
   navCount: document.querySelector('.nav-link[data-section="news"] .nav-count')
 };
 const NEWS_DATA_URL = 'data/public-news.json';
+const NEWS_REFRESH_MS = 15 * 60 * 1000;
 let newsArticles = [];
+let newsStatus = 'loading';
+let newsRefreshing = false;
+let newsUpdatedAt = null;
+let newsRequestId = 0;
 
+// Only the four public fields leave this function; extra payload fields are ignored.
 function normalizeNewsArticles(records) {
   const byIdentity = new Map();
   records.forEach((article) => {
-    if (!article || typeof article.title !== 'string' || typeof article.publisher !== 'string') return;
+    if (!article || typeof article.title !== 'string' || typeof article.publisher !== 'string' || typeof article.url !== 'string') return;
+    const title = article.title.trim();
+    const publisher = article.publisher.trim();
+    if (!title || !publisher) return;
     let url;
     try { url = new URL(article.url); } catch { return; }
     if (url.protocol !== 'https:') return;
     const canonical = `${url.origin}${url.pathname.replace(/\/$/, '')}${url.search}`;
-    const titleKey = article.title.trim().toLocaleLowerCase('ko').replace(/[^\p{L}\p{N}]+/gu, '');
-    const day = typeof article.publishedAt === 'string' ? article.publishedAt.slice(0, 10) : '';
-    const identity = canonical || `${article.publisher.toLocaleLowerCase('ko')}|${day}|${titleKey}`;
-    if (byIdentity.has(identity)) return;
-    byIdentity.set(identity, { ...article, url: url.href });
+    if (byIdentity.has(canonical)) return;
+    const publishedAt = typeof article.publishedAt === 'string' && article.publishedAt.trim() ? article.publishedAt.trim() : null;
+    byIdentity.set(canonical, { title, publisher, publishedAt, url: url.href });
   });
   return [...byIdentity.values()].sort((a, b) => {
     const dateA = Date.parse(a.publishedAt || '');
@@ -411,13 +664,11 @@ function formatNewsDate(value) {
   if (Number.isNaN(date.getTime())) return '날짜 미확인';
   return new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }).format(date);
 }
-
 function formatNewsTimestamp(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '업데이트 시각 미확인';
   return new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' }).format(date);
 }
-
 function makeNewsCard(article, compact = false) {
   const card = document.createElement('article');
   card.className = compact ? 'home-news-item' : 'news-item';
@@ -440,68 +691,144 @@ function makeNewsCard(article, compact = false) {
   card.append(meta, title);
   return card;
 }
-
+function newsMessage(className, text) {
+  const message = document.createElement('p'); message.className = className; message.textContent = text; return message;
+}
+function newsEmptyBlock(indexText, titleText, detailText, extraClass = '') {
+  const block = document.createElement('div');
+  block.className = 'news-empty' + (extraClass ? ' ' + extraClass : '');
+  const index = document.createElement('span'); index.className = 'news-empty-index'; index.textContent = indexText;
+  const title = document.createElement('p'); title.textContent = titleText;
+  const detail = document.createElement('span'); detail.textContent = detailText;
+  block.append(index, title, detail);
+  return block;
+}
+function newsErrorBlock(scope) {
+  const block = document.createElement('div');
+  block.className = 'news-error news-error-' + scope;
+  block.setAttribute('role', 'alert');
+  const index = document.createElement('span'); index.className = 'news-empty-index'; index.textContent = 'CONNECTION / ERROR';
+  const title = document.createElement('p');
+  title.textContent = scope === 'home' ? '최신 뉴스를 불러오지 못했습니다.' : '뉴스 데이터를 불러오지 못했습니다.';
+  const detail = document.createElement('span');
+  detail.textContent = 'data/public-news.json에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+  const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'news-retry'; retry.textContent = '다시 시도';
+  retry.addEventListener('click', () => loadNews());
+  block.append(index, title, detail, retry);
+  return block;
+}
+function syncNewsPublisherOptions() {
+  const select = newsUI.publisher;
+  if (!select) return;
+  const previous = select.value;
+  const publishers = [...new Set(newsArticles.map((article) => article.publisher))].sort((a, b) => a.localeCompare(b, 'ko'));
+  select.replaceChildren();
+  const all = document.createElement('option'); all.value = ''; all.textContent = '모든 언론사';
+  select.append(all);
+  publishers.forEach((name) => { const option = document.createElement('option'); option.value = name; option.textContent = name; select.append(option); });
+  select.value = publishers.includes(previous) ? previous : '';
+}
+function renderNewsFooter() {
+  if (newsUI.updated) {
+    if (newsStatus === 'loading') {
+      newsUI.updated.textContent = '뉴스 피드를 확인하는 중…';
+    } else if (newsStatus === 'error') {
+      newsUI.updated.textContent = '업데이트 실패 · 연결을 확인한 뒤 다시 시도해 주세요.';
+    } else if (newsRefreshing) {
+      newsUI.updated.textContent = '새로고침 중… 잠시만 기다려 주세요.';
+    } else if (newsUpdatedAt) {
+      newsUI.updated.textContent = `마지막 업데이트 ${formatNewsTimestamp(newsUpdatedAt)} KST · 15분마다 자동 갱신`;
+    } else {
+      newsUI.updated.textContent = '업데이트 기록 없음 · 15분마다 자동 갱신';
+    }
+  }
+  if (newsUI.refresh) {
+    const busy = newsStatus === 'loading' || newsRefreshing;
+    newsUI.refresh.disabled = busy;
+    newsUI.refresh.setAttribute('aria-busy', String(busy));
+    newsUI.refresh.textContent = busy ? '불러오는 중…' : '새로고침 ↻';
+  }
+}
+function renderHomeNews() {
+  if (!newsUI.home) return;
+  newsUI.home.replaceChildren();
+  if (newsStatus === 'loading') { newsUI.home.append(newsMessage('news-loading', '최신 뉴스를 불러오는 중입니다.')); return; }
+  if (newsStatus === 'error') { newsUI.home.append(newsErrorBlock('home')); return; }
+  if (!newsArticles.length) {
+    newsUI.home.append(newsEmptyBlock('FIELD NOTES / 00', '공개 이용이 확인된 뉴스가 아직 없습니다.', '새 소식이 준비되면 최신 4건을 이곳에 먼저 보여드립니다.', 'news-empty-home'));
+    return;
+  }
+  newsArticles.slice(0, 4).forEach((article) => newsUI.home.append(makeNewsCard(article, true)));
+}
 function renderNews() {
+  if (!newsUI.list) return;
+  syncNewsPublisherOptions();
+  const total = newsArticles.length;
   const query = newsUI.keyword.value.trim().toLocaleLowerCase('ko');
   const publisher = newsUI.publisher.value;
   const days = Number(newsUI.period.value) || 0;
   const cutoff = days ? Date.now() - days * 86400000 : 0;
   const filtered = newsArticles.filter((article) => {
-    const text = [article.title, article.publisher, ...(article.matchedKeywords || [])].join(' ').toLocaleLowerCase('ko');
-    const time = article.publishedAt ? Date.parse(article.publishedAt) : 0;
-    return (!query || text.includes(query)) && (!publisher || article.publisher === publisher) && (!cutoff || (time && time >= cutoff));
+    const text = [article.title, article.publisher].join(' ').toLocaleLowerCase('ko');
+    const time = article.publishedAt ? Date.parse(article.publishedAt) : NaN;
+    return (!query || text.includes(query)) && (!publisher || article.publisher === publisher) && (!cutoff || (Number.isFinite(time) && time >= cutoff));
   });
+
   newsUI.list.replaceChildren();
-  if (!filtered.length) {
-    const empty = document.createElement('div');
-    empty.className = 'news-empty';
-    const index = document.createElement('span'); index.className = 'news-empty-index'; index.textContent = `FIELD NOTES / ${String(newsArticles.length).padStart(2, '0')}`;
-    const title = document.createElement('p'); title.textContent = '조건에 맞는 뉴스가 없습니다.';
-    const detail = document.createElement('span'); detail.textContent = '출처의 공개 이용 조건이 확인된 뉴스만 제목과 원문 링크로 표시합니다.';
-    empty.append(index, title, detail); newsUI.list.append(empty);
+  if (newsStatus === 'loading') {
+    newsUI.list.append(newsMessage('news-loading', '뉴스를 불러오는 중입니다.'));
+  } else if (newsStatus === 'error') {
+    newsUI.list.append(newsErrorBlock('list'));
+  } else if (!total) {
+    newsUI.list.append(newsEmptyBlock('FIELD NOTES / 00', '공개된 뉴스가 아직 없습니다.', '공개 이용이 확인된 언론 보도의 제목과 원문 링크가 준비되면 이곳에 날짜순으로 표시됩니다.', 'news-empty-real'));
+  } else if (!filtered.length) {
+    newsUI.list.append(newsEmptyBlock(`FILTERED / 00 · TOTAL ${String(total).padStart(2, '0')}`, '조건에 맞는 뉴스가 없습니다.', '검색어나 언론사·기간 필터를 바꿔 다시 확인해 주세요.', 'news-empty-filter'));
   } else {
     filtered.forEach((article) => newsUI.list.append(makeNewsCard(article)));
   }
-  newsUI.home.replaceChildren();
-  if (!newsArticles.length) {
-    const empty = document.createElement('p'); empty.className = 'news-loading';
-    empty.textContent = '현재 공개 이용 조건이 확인된 뉴스 피드가 없습니다.';
-    newsUI.home.append(empty);
-  } else {
-    newsArticles.slice(0, 4).forEach((article) => newsUI.home.append(makeNewsCard(article, true)));
-  }
+  renderHomeNews();
+  renderNewsFooter();
+  if (newsUI.navCount) newsUI.navCount.textContent = newsStatus === 'ready' ? String(total).padStart(2, '0') : '--';
 }
-
 async function loadNews() {
+  const requestId = ++newsRequestId;
+  if (newsStatus === 'loading') {
+    renderNews();
+  } else if (newsStatus === 'error') {
+    newsStatus = 'loading';
+    renderNews();
+  } else {
+    newsRefreshing = true;
+    renderNewsFooter();
+  }
   try {
     const remoteUrl = new URL(NEWS_DATA_URL, document.baseURI);
     remoteUrl.searchParams.set('v', String(Date.now()));
     const response = await fetch(remoteUrl, { cache: 'no-store', headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    newsArticles = normalizeNewsArticles(Array.isArray(data.articles) ? data.articles : []);
-    const publishers = [...new Set(newsArticles.map((article) => article.publisher).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
-    publishers.forEach((name) => {
-      const option = document.createElement('option'); option.value = name; option.textContent = name; newsUI.publisher.append(option);
-    });
-    if (newsUI.navCount) newsUI.navCount.textContent = String(newsArticles.length).padStart(2, '0');
-    newsUI.updated.textContent = data.updatedAt ? `마지막 업데이트 · ${formatNewsTimestamp(data.updatedAt)} KST` : '자동 수집 · 6시간 간격';
+    if (!data || typeof data !== 'object' || !Array.isArray(data.articles)) throw new Error('public-news.json must contain an articles array');
+    if (requestId !== newsRequestId) return;
+    newsArticles = normalizeNewsArticles(data.articles);
+    if (data.articles.length !== newsArticles.length) console.warn('Some invalid or duplicate news entries were skipped.');
+    newsUpdatedAt = typeof data.updatedAt === 'string' && data.updatedAt.trim() ? data.updatedAt.trim() : null;
+    newsStatus = 'ready';
+    newsRefreshing = false;
     renderNews();
   } catch (error) {
-    newsArticles = [];
-    for (const container of [newsUI.list, newsUI.home]) {
-      container.replaceChildren();
-      const message = document.createElement('p'); message.className = 'news-loading';
-      message.textContent = '온라인 뉴스 데이터에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.';
-      container.append(message);
-    }
-    newsUI.updated.textContent = '뉴스 데이터 로드 실패';
+    if (requestId !== newsRequestId) return;
     console.warn('Could not load public news feed:', NEWS_DATA_URL, error);
+    newsArticles = [];
+    newsUpdatedAt = null;
+    newsStatus = 'error';
+    newsRefreshing = false;
+    renderNews();
   }
 }
-
 newsUI.keyword.addEventListener('input', renderNews);
 newsUI.publisher.addEventListener('change', renderNews);
 newsUI.period.addEventListener('change', renderNews);
+if (newsUI.refresh) newsUI.refresh.addEventListener('click', () => loadNews());
+renderNews();
 loadNews();
-window.setInterval(loadNews, 15 * 60 * 1000);
+window.setInterval(() => { loadNews(); }, NEWS_REFRESH_MS);
