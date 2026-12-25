@@ -458,11 +458,17 @@ function renderHomeSchedule() {
     scheduleUI.home.append(message); return;
   }
   if (scheduleStatus === 'error') {
+    const filePreview = window.location.protocol === 'file:';
     const wrap = document.createElement('div'); wrap.className = 'home-schedule-state is-error'; wrap.setAttribute('role', 'alert');
-    const message = document.createElement('p'); message.textContent = '공식 일정 데이터에 연결할 수 없습니다.';
-    const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'home-schedule-retry'; retry.textContent = '다시 불러오기';
-    retry.addEventListener('click', () => loadOfficialSchedule());
-    wrap.append(message, retry); scheduleUI.home.append(wrap); return;
+    const message = document.createElement('p');
+    message.textContent = filePreview ? '공식 일정은 로컬 HTTP 서버로 실행해야 불러올 수 있습니다.' : '공식 일정 데이터에 연결할 수 없습니다.';
+    wrap.append(message);
+    if (!filePreview) {
+      const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'home-schedule-retry'; retry.textContent = '다시 불러오기';
+      retry.addEventListener('click', () => loadOfficialSchedule());
+      wrap.append(retry);
+    }
+    scheduleUI.home.append(wrap); return;
   }
   if (!officialSchedule.length) {
     const wrap = document.createElement('div'); wrap.className = 'home-schedule-state is-empty';
@@ -517,9 +523,10 @@ function renderSchedule() {
     return;
   }
   if (scheduleStatus === 'error') {
+    const filePreview = window.location.protocol === 'file:';
     scheduleUI.dashboard.dataset.state = 'error';
     scheduleUI.count.textContent = '불러오기 실패';
-    setScheduleStateView('error', '일정 데이터를 불러오지 못했습니다.', scheduleErrorDetail || 'data/schedule.json에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.', '다시 불러오기');
+    setScheduleStateView('error', '일정 데이터를 불러오지 못했습니다.', scheduleErrorDetail || 'data/schedule.json에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.', filePreview ? '' : '다시 불러오기');
     return;
   }
   if (!officialSchedule.length) {
@@ -579,65 +586,35 @@ function scheduleLoadError(detail, cause) {
   if (cause) error.cause = cause;
   return error;
 }
-// Chromium blocks fetch()/XHR for file:// URLs, so the local preview reads its same-folder JSON through a hidden frame.
-function readScheduleJsonFromLocalFrame(url) {
-  return new Promise((resolve, reject) => {
-    const frame = document.createElement('iframe');
-    let settled = false;
-    const finish = (callback, value) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      frame.remove();
-      callback(value);
-    };
-    const timer = setTimeout(() => finish(reject, scheduleLoadError('data/schedule.json 로컬 파일을 읽는 시간이 초과되었습니다. 다시 시도해 주세요.')), 8000);
-    frame.hidden = true;
-    frame.tabIndex = -1;
-    frame.setAttribute('aria-hidden', 'true');
-    frame.addEventListener('load', () => {
-      try {
-        const doc = frame.contentDocument;
-        if (!doc) throw new Error('iframe document is not accessible');
-        const text = (doc.body ? doc.body.textContent : doc.documentElement.textContent) || '';
-        finish(resolve, text);
-      } catch (error) {
-        finish(reject, scheduleLoadError('file:// 미리보기에서 data/schedule.json을 읽지 못했습니다. 로컬 HTTP 서버로 미리보기를 열어 주세요.', error));
-      }
-    });
-    frame.addEventListener('error', () => finish(reject, scheduleLoadError('data/schedule.json 로컬 파일을 찾지 못했습니다. 파일 경로를 확인해 주세요.')));
-    frame.src = url;
-    document.body.append(frame);
-  });
-}
 async function loadOfficialSchedule() {
   const requestId = ++scheduleRequestId;
   const requestUrl = new URL('data/schedule.json', document.baseURI).href;
   scheduleStatus = 'loading';
   scheduleErrorDetail = '';
   renderSchedule();
+  // file:// pages cannot read data/schedule.json directly; data-backed features require the local HTTP server documented in README.md.
+  if (window.location.protocol === 'file:') {
+    console.warn('SCHEDULE requires http(s). Start the local server with: bun scripts/serve.mjs (or node scripts/serve.mjs).', requestUrl);
+    scheduleErrorDetail = 'file:// 환경에서는 data/schedule.json을 읽을 수 없습니다. README.md의 로컬 HTTP 서버 실행 방법(bun scripts/serve.mjs 또는 node scripts/serve.mjs)으로 페이지를 열어 주세요.';
+    officialSchedule = [];
+    scheduleStatus = 'error';
+    resetScheduleSelection();
+    renderSchedule();
+    return;
+  }
   try {
+    let response;
+    try {
+      response = await fetch('data/schedule.json', { cache: 'no-store', headers: { Accept: 'application/json' } });
+    } catch (error) {
+      throw scheduleLoadError('data/schedule.json 요청에 실패했습니다. 네트워크 연결을 확인해 주세요.', error);
+    }
+    if (!response.ok) throw scheduleLoadError(`data/schedule.json 응답 오류(HTTP ${response.status})가 발생했습니다. 잠시 후 다시 시도해 주세요.`);
     let payload;
-    if (window.location.protocol === 'file:') {
-      const text = await readScheduleJsonFromLocalFrame(requestUrl);
-      try {
-        payload = JSON.parse(text);
-      } catch (error) {
-        throw scheduleLoadError('data/schedule.json을 JSON으로 해석하지 못했습니다. 파일 형식을 확인해 주세요.', error);
-      }
-    } else {
-      let response;
-      try {
-        response = await fetch('data/schedule.json', { cache: 'no-store', headers: { Accept: 'application/json' } });
-      } catch (error) {
-        throw scheduleLoadError('data/schedule.json 요청에 실패했습니다. 네트워크 연결을 확인해 주세요.', error);
-      }
-      if (!response.ok) throw scheduleLoadError(`data/schedule.json 응답 오류(HTTP ${response.status})가 발생했습니다. 잠시 후 다시 시도해 주세요.`);
-      try {
-        payload = await response.json();
-      } catch (error) {
-        throw scheduleLoadError('data/schedule.json 응답을 JSON으로 해석하지 못했습니다. 파일 형식을 확인해 주세요.', error);
-      }
+    try {
+      payload = await response.json();
+    } catch (error) {
+      throw scheduleLoadError('data/schedule.json 응답을 JSON으로 해석하지 못했습니다. 파일 형식을 확인해 주세요.', error);
     }
     const entries = Array.isArray(payload) ? payload : payload && payload.events;
     if (!Array.isArray(entries)) throw scheduleLoadError('data/schedule.json에 일정을 담은 events 배열이 없습니다.');
