@@ -387,7 +387,7 @@ function normalizeNewsArticles(records) {
     if (!article || typeof article.title !== 'string' || typeof article.publisher !== 'string') return;
     let url;
     try { url = new URL(article.url); } catch { return; }
-    if (!['http:', 'https:'].includes(url.protocol)) return;
+    if (url.protocol !== 'https:') return;
     const canonical = `${url.origin}${url.pathname.replace(/\/$/, '')}${url.search}`;
     const titleKey = article.title.trim().toLocaleLowerCase('ko').replace(/[^\p{L}\p{N}]+/gu, '');
     const day = typeof article.publishedAt === 'string' ? article.publishedAt.slice(0, 10) : '';
@@ -496,7 +496,7 @@ async function loadNews() {
       container.append(message);
     }
     newsUI.updated.textContent = '뉴스 데이터 로드 실패';
-    console.warn('Could not load data/news.json', error);
+    console.warn('Could not load public news feed:', NEWS_DATA_URL, error);
   }
 }
 
