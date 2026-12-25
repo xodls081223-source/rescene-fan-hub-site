@@ -88,14 +88,19 @@
     </div></section>
     <section class="section discography-section editorial-music" id="discography"><div class="discography-copy"><div class="eyebrow">SOUND IN EVERY SCENE</div><h2>Discography<br><em>in focus.</em></h2><p>공식 앨범 커버와 확인된 발매 정보를 기록합니다.</p><div class="album-meta"><span>4TH MINI ALBUM</span><strong>PULSE</strong><b>RESCENE</b><small>2026.11.03</small><a href="https://music.apple.com/us/album/pulse-ep/6828335122" target="_blank" rel="noopener noreferrer">ALBUM DETAILS ↗</a></div></div><div class="album-artwork"><img src="assets/pulse-album-cover.jpg" alt="RESCENE 4th Mini Album PULSE 공식 앨범 커버" loading="lazy"><span>RESCENE · PULSE</span></div></section>
     <section class="section schedule-section" id="schedule" aria-labelledby="schedule-title">
-      <div class="schedule-heading"><div><div class="eyebrow">OFFICIAL DATES · ASIA/SEOUL</div><h2 id="schedule-title">Schedule <em>/ archive</em></h2><p>공식 출처가 확인된 활동만 기록합니다.</p></div><span class="section-note" id="schedule-count">불러오는 중</span></div>
+      <div class="schedule-heading"><div><div class="eyebrow">OFFICIAL DATES · ASIA/SEOUL</div><h2 id="schedule-title">Schedule <em>/ archive</em></h2><p>공식 출처와 확인 상태를 함께 기록합니다.</p></div><div class="schedule-heading-meta"><span class="schedule-updated" id="schedule-updated" aria-live="polite">업데이트 확인 중</span><span class="section-note" id="schedule-count">불러오는 중</span></div></div>
       <div class="schedule-dashboard">
         <div class="schedule-toolbar">
           <div class="schedule-month-nav"><button type="button" id="schedule-prev" aria-label="이전 달">←</button><h3 id="schedule-month-label"></h3><button type="button" id="schedule-next" aria-label="다음 달">→</button><button type="button" id="schedule-today">이번 달</button></div>
           <div class="schedule-view-switch" role="group" aria-label="일정 보기"><button type="button" data-schedule-view="calendar" aria-pressed="true">월간</button><button type="button" data-schedule-view="list" aria-pressed="false">목록</button></div>
         </div>
-        <div class="schedule-filters"><label>일정 구분<select id="schedule-type"><option value="all">전체 유형</option><option value="MUSIC SHOW">MUSIC SHOW</option><option value="LIVE">LIVE</option><option value="CONTENT">CONTENT</option><option value="EVENT">EVENT</option><option value="RELEASE">RELEASE</option></select></label><label>기간<select id="schedule-period"><option value="upcoming">오늘 및 예정</option><option value="past">지난 일정</option><option value="all">전체 일정</option><option value="undated">날짜 미정</option></select></label></div>
+        <div class="schedule-filters">
+          <label>일정 구분<select id="schedule-type"><option value="all">전체 유형</option><option value="MUSIC_SHOW">음악방송</option><option value="BROADCAST">방송·예능</option><option value="RADIO">라디오</option><option value="AWARDS">시상식</option><option value="FANSIGN">팬사인회</option><option value="VIDEO_CALL">영상통화</option><option value="FANMEETING">팬미팅</option><option value="CONCERT">콘서트</option><option value="FESTIVAL">페스티벌</option><option value="RELEASE">컴백·발매</option><option value="TEASER">티저·화보</option><option value="CONTENT">자체 콘텐츠</option><option value="MEMBER">멤버 일정</option><option value="BRAND">브랜드·화보</option><option value="POPUP">팝업·프로모션</option><option value="OTHER">기타</option></select></label>
+          <label>멤버<select id="schedule-member"><option value="all">전체 멤버</option><option value="WONI">WONI</option><option value="LIV">LIV</option><option value="MINAMI">MINAMI</option><option value="MAY">MAY</option><option value="ZENA">ZENA</option></select></label>
+          <label>기간<select id="schedule-period"><option value="upcoming">오늘 및 예정</option><option value="today">오늘</option><option value="past">지난 일정</option><option value="all">전체 일정</option><option value="undated">날짜 미정</option></select></label>
+        </div>
         <p class="schedule-month-note" id="schedule-month-note" hidden></p>
+        <div class="schedule-coming-soon" id="schedule-coming-soon" aria-label="날짜 미정 일정" hidden></div>
         <div class="schedule-calendar" id="schedule-calendar" aria-label="월간 일정 캘린더"></div>
         <div class="schedule-list" id="schedule-list" hidden></div>
         <div class="schedule-detail" id="schedule-detail" aria-live="polite"><div class="schedule-detail-empty">일정을 선택하면 확인된 상세 정보와 공식 출처가 표시됩니다.</div></div>

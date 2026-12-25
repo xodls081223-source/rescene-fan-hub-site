@@ -1,46 +1,71 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "timezone": "Asia/Seoul",
+  "updatedAt": "2026-12-25T08:54:45Z",
   "events": [
     {
-      "id": "rescene-notes-blooming-seoul-2027-02-19",
-      "date": "2027-02-19",
-      "dateStatus": "confirmed",
-      "startTime": null,
-      "title": "2027 RESCENE CONCERT IN SEOUL <NOTES : BLOOMING>",
-      "type": "LIVE",
-      "venue": "Olympic Hall, Olympic Park, Seoul",
-      "sourceUrl": "https://news.coupang.com/archives/68452/"
-    },
-    {
-      "id": "rescene-notes-blooming-seoul-2027-02-20",
-      "date": "2027-02-20",
-      "dateStatus": "confirmed",
-      "startTime": null,
-      "title": "2027 RESCENE CONCERT IN SEOUL <NOTES : BLOOMING>",
-      "type": "LIVE",
-      "venue": "Olympic Hall, Olympic Park, Seoul",
-      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b0670f0acb5d4273a5e964d"
-    },
-    {
-      "id": "rescene-notes-blooming-seoul-2027-02-21",
-      "date": "2027-02-21",
-      "dateStatus": "confirmed",
-      "startTime": null,
-      "title": "2027 RESCENE CONCERT IN SEOUL <NOTES : BLOOMING>",
-      "type": "LIVE",
-      "venue": "Olympic Hall, Olympic Park, Seoul",
-      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b0670f0acb5d4273a5e964d"
-    },
-    {
       "id": "rescene-pulse-fansign-music-and-drama-2027-01-31",
+      "title": "RESCENE 4th Mini Album [PULSE] Fansign / Individual Video Call - Music & Drama",
       "date": "2027-01-31",
       "dateStatus": "confirmed",
       "startTime": "18:00",
-      "title": "RESCENE 4th Mini Album [PULSE] Fansign / Individual Video Call - Music & Drama",
+      "endTime": null,
+      "category": "FANSIGN",
       "type": "EVENT",
+      "members": [],
       "venue": null,
-      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b18cece747b5028ef00bf3f"
+      "status": "confirmed",
+      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b18cece747b5028ef00bf3f",
+      "description": null,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "rescene-notes-blooming-seoul-2027-02-19",
+      "title": "2027 RESCENE CONCERT IN SEOUL <NOTES : BLOOMING>",
+      "date": "2027-02-19",
+      "dateStatus": "confirmed",
+      "startTime": null,
+      "endTime": null,
+      "category": "CONCERT",
+      "type": "LIVE",
+      "members": [],
+      "venue": "Olympic Hall, Olympic Park, Seoul",
+      "status": "confirmed",
+      "sourceUrl": "https://news.coupang.com/archives/68452/",
+      "description": null,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "rescene-notes-blooming-seoul-2027-02-20",
+      "title": "2027 RESCENE CONCERT IN SEOUL <NOTES : BLOOMING>",
+      "date": "2027-02-20",
+      "dateStatus": "confirmed",
+      "startTime": null,
+      "endTime": null,
+      "category": "CONCERT",
+      "type": "LIVE",
+      "members": [],
+      "venue": "Olympic Hall, Olympic Park, Seoul",
+      "status": "confirmed",
+      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b0670f0acb5d4273a5e964d",
+      "description": null,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "rescene-notes-blooming-seoul-2027-02-21",
+      "title": "2027 RESCENE CONCERT IN SEOUL <NOTES : BLOOMING>",
+      "date": "2027-02-21",
+      "dateStatus": "confirmed",
+      "startTime": null,
+      "endTime": null,
+      "category": "CONCERT",
+      "type": "LIVE",
+      "members": [],
+      "venue": "Olympic Hall, Olympic Park, Seoul",
+      "status": "confirmed",
+      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b0670f0acb5d4273a5e964d",
+      "description": null,
+      "lastVerifiedAt": null
     }
   ]
 }

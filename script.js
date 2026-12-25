@@ -173,6 +173,19 @@ searchInput.addEventListener('input', runSearch);
 document.querySelector('.search-submit').addEventListener('click', runSearch);
 searchInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') runSearch(); });
 const scheduleTypes = new Set(['MUSIC SHOW', 'LIVE', 'CONTENT', 'EVENT', 'RELEASE']);
+const scheduleCategoryTypes = {
+  MUSIC_SHOW: 'MUSIC SHOW', BROADCAST: 'CONTENT', RADIO: 'CONTENT', AWARDS: 'LIVE',
+  FANSIGN: 'EVENT', VIDEO_CALL: 'EVENT', FANMEETING: 'EVENT', CONCERT: 'LIVE',
+  FESTIVAL: 'LIVE', RELEASE: 'RELEASE', TEASER: 'CONTENT', CONTENT: 'CONTENT',
+  MEMBER: 'CONTENT', BRAND: 'CONTENT', POPUP: 'EVENT', OTHER: 'EVENT'
+};
+const scheduleCategoryLabels = {
+  MUSIC_SHOW: '음악방송', BROADCAST: '방송·예능', RADIO: '라디오', AWARDS: '시상식',
+  FANSIGN: '팬사인회', VIDEO_CALL: '영상통화', FANMEETING: '팬미팅', CONCERT: '콘서트',
+  FESTIVAL: '페스티벌', RELEASE: '컴백·발매', TEASER: '티저·화보', CONTENT: '자체 콘텐츠',
+  MEMBER: '멤버 일정', BRAND: '브랜드·화보', POPUP: '팝업·프로모션', OTHER: '기타'
+};
+const scheduleMembers = new Set(['WONI', 'LIV', 'MINAMI', 'MAY', 'ZENA']);
 const scheduleUI = {
   section: document.querySelector('#schedule'),
   dashboard: document.querySelector('.schedule-dashboard'),
@@ -186,10 +199,13 @@ const scheduleUI = {
   list: document.querySelector('#schedule-list'),
   detail: document.querySelector('#schedule-detail'),
   type: document.querySelector('#schedule-type'),
+  member: document.querySelector('#schedule-member'),
+  updated: document.querySelector('#schedule-updated'),
   period: document.querySelector('#schedule-period')
 };
 let officialSchedule = [];
 let scheduleStatus = 'loading';
+let scheduleUpdatedAt = null;
 let scheduleView = 'calendar';
 let selectedScheduleDate = null;
 let selectedScheduleId = null;
@@ -208,6 +224,10 @@ function scheduleDateLabel(iso, options = { year: 'numeric', month: 'long', day:
 }
 function scheduleMonthKey(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
 function scheduleMonthLabel(date) { return new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' }).format(date); }
+function formatScheduleTimestamp(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '확인 시각 미기록' : new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' }).format(date);
+}
 function scheduleTime(event) { return event.startTime ? event.startTime + ' KST' : ''; }
 function scheduleIsUndated(event) { return event.dateStatus === 'unconfirmed' || !event.date; }
 function scheduleCompare(a, b) {
@@ -215,12 +235,15 @@ function scheduleCompare(a, b) {
   return date || (a.startTime || '99:99').localeCompare(b.startTime || '99:99') || a.title.localeCompare(b.title, 'ko');
 }
 function getFilteredSchedule() {
-  const type = scheduleUI.type.value;
+  const category = scheduleUI.type.value;
+  const member = scheduleUI.member?.value || 'all';
   const period = scheduleUI.period.value;
   return officialSchedule.filter((event) => {
-    if (type !== 'all' && event.type !== type) return false;
+    if (category !== 'all' && event.category !== category) return false;
+    if (member !== 'all' && !event.members.includes(member)) return false;
     if (period === 'undated') return scheduleIsUndated(event);
     if (scheduleIsUndated(event)) return false;
+    if (period === 'today') return event.date === todaySeoul;
     if (period === 'past') return event.date < todaySeoul;
     if (period === 'upcoming') return event.date >= todaySeoul;
     return true;
@@ -228,7 +251,7 @@ function getFilteredSchedule() {
 }
 function createScheduleMeta(event) {
   const meta = document.createElement('div'); meta.className = 'schedule-event-meta';
-  [event.date ? scheduleDateLabel(event.date) : '날짜 미정', scheduleTime(event), event.type, event.venue].filter(Boolean).forEach((value) => {
+  [event.date ? scheduleDateLabel(event.date) : '날짜 미정', scheduleTime(event), scheduleCategoryLabels[event.category], event.type, event.venue].filter(Boolean).forEach((value) => {
     const span = document.createElement('span'); span.textContent = value; meta.append(span);
   });
   return meta;
@@ -258,9 +281,14 @@ function showScheduleDetail(event) {
   const rows = [
     ['날짜', event.date ? scheduleDateLabel(event.date, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Seoul' }) : '미정'],
     ['시간', event.startTime ? event.startTime + ' KST' : '미정'],
-    ['유형', event.type],
+    ['일정 구분', scheduleCategoryLabels[event.category]],
+    ['레거시 유형', event.type],
     ['장소', event.venue || '미정']
   ];
+  if (event.status && event.status !== 'confirmed') {
+    rows.push(['상태', ({ tentative: '예정', canceled: '취소', postponed: '연기' })[event.status] || event.status]);
+  }
+  rows.push(['마지막 확인', event.lastVerifiedAt ? formatScheduleTimestamp(event.lastVerifiedAt) : '확인 시각 미기록']);
   rows.forEach(([label, value]) => {
     const fact = document.createElement('div'); fact.className = 'schedule-fact';
     const term = document.createElement('dt'); term.textContent = label;
@@ -268,7 +296,6 @@ function showScheduleDetail(event) {
     if (value === '미정') detail.classList.add('is-unconfirmed');
     fact.append(term, detail); facts.append(fact);
   });
-
   card.append(top, title, facts);
   if (isSafeHttpsUrl(event.sourceUrl)) {
     const footer = document.createElement('div'); footer.className = 'schedule-detail-footer';
@@ -495,6 +522,7 @@ function renderHomeSchedule() {
       item.append(title, meta);
       item.addEventListener('click', () => {
         scheduleUI.type.value = 'all';
+        if (scheduleUI.member) scheduleUI.member.value = 'all';
         if (scheduleIsUndated(event)) {
           scheduleUI.period.value = 'undated'; scheduleView = 'list';
           selectedScheduleDate = null; selectedScheduleId = event.id;
@@ -538,6 +566,7 @@ function renderSchedule() {
 
   clearScheduleStateView();
   scheduleUI.dashboard.dataset.state = 'ready';
+  if (scheduleUI.updated) scheduleUI.updated.textContent = scheduleUpdatedAt ? `데이터 갱신 · ${formatScheduleTimestamp(scheduleUpdatedAt)} KST` : '데이터 갱신 시각 미기록';
   const events = getFilteredSchedule();
   const type = scheduleUI.type.value, period = scheduleUI.period.value;
   const total = officialSchedule.length;
@@ -571,13 +600,21 @@ function renderSchedule() {
 function normalizeScheduleEvent(event) {
   if (!event || typeof event !== 'object') return null;
   const validDate = event.date === null || (typeof event.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(event.date) && !Number.isNaN(Date.parse(event.date + 'T00:00:00Z')) && new Date(event.date + 'T00:00:00Z').toISOString().slice(0, 10) === event.date);
+  const validDateStatus = event.dateStatus === 'confirmed' || event.dateStatus === 'unconfirmed';
   const validTime = event.startTime === null || (typeof event.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(event.startTime));
-  if (typeof event.id !== 'string' || !event.id.trim() || typeof event.title !== 'string' || !event.title.trim() || !scheduleTypes.has(event.type) || !validDate || !validTime || !isSafeHttpsUrl(event.sourceUrl) || (event.venue !== null && typeof event.venue !== 'string')) return null;
+  const validCategory = typeof event.category === 'string' && Object.hasOwn(scheduleCategoryTypes, event.category);
+  const validMembers = Array.isArray(event.members) && event.members.every((member) => scheduleMembers.has(member)) && new Set(event.members).size === event.members.length;
+  const validStatus = ['confirmed', 'tentative', 'canceled', 'postponed'].includes(event.status);
+  const validVerifiedAt = event.lastVerifiedAt === null || (typeof event.lastVerifiedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(event.lastVerifiedAt) && !Number.isNaN(Date.parse(event.lastVerifiedAt)));
+  if (typeof event.id !== 'string' || !event.id.trim() || typeof event.title !== 'string' || !event.title.trim() || !validCategory || !scheduleTypes.has(event.type) || scheduleCategoryTypes[event.category] !== event.type || !validMembers || !validStatus || !validDate || !validDateStatus || !validTime || (event.endTime !== null && (typeof event.endTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.endTime))) || !validVerifiedAt || !isSafeHttpsUrl(event.sourceUrl) || (event.venue !== null && typeof event.venue !== 'string')) return null;
   return {
     id: event.id.trim(), date: event.date,
     dateStatus: event.date ? (event.dateStatus === 'unconfirmed' ? 'unconfirmed' : 'confirmed') : 'unconfirmed',
-    startTime: event.startTime, title: event.title.trim(), type: event.type,
-    venue: event.venue ? event.venue.trim() : null, sourceUrl: event.sourceUrl
+    startTime: event.startTime, endTime: event.endTime, title: event.title.trim(), type: event.type,
+    category: event.category, members: event.members, status: event.status,
+    venue: event.venue ? event.venue.trim() : null, sourceUrl: event.sourceUrl,
+    description: typeof event.description === 'string' ? event.description : null,
+    lastVerifiedAt: event.lastVerifiedAt
   };
 }
 function scheduleLoadError(detail, cause) {
@@ -619,6 +656,7 @@ async function loadOfficialSchedule() {
     const entries = Array.isArray(payload) ? payload : payload && payload.events;
     if (!Array.isArray(entries)) throw scheduleLoadError('data/schedule.json에 일정을 담은 events 배열이 없습니다.');
     if (requestId !== scheduleRequestId) return;
+    scheduleUpdatedAt = typeof payload?.updatedAt === 'string' ? payload.updatedAt : null;
     officialSchedule = entries.map(normalizeScheduleEvent).filter(Boolean);
     if (officialSchedule.length !== entries.length) console.warn('Some invalid schedule entries were skipped.');
     scheduleStatus = 'ready';
@@ -650,6 +688,7 @@ document.querySelector('#schedule-today').addEventListener('click', () => {
 });
 document.querySelectorAll('[data-schedule-view]').forEach((button) => button.addEventListener('click', () => { scheduleView = button.dataset.scheduleView; resetScheduleSelection(); renderSchedule(); }));
 scheduleUI.type.addEventListener('change', () => { resetScheduleSelection(); renderSchedule(); });
+scheduleUI.member?.addEventListener('change', () => { resetScheduleSelection(); renderSchedule(); });
 scheduleUI.period.addEventListener('change', () => { resetScheduleSelection(); renderSchedule(); });
 loadOfficialSchedule();
 
