@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RESCENE FAN HUB official schedule",
+  "type": "object",
+  "required": ["schemaVersion", "timezone", "events"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "timezone": { "const": "Asia/Seoul" },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "date", "dateStatus", "startTime", "title", "type", "venue", "sourceUrl"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "date": { "oneOf": [{ "type": "string", "format": "date" }, { "type": "null" }] },
+          "dateStatus": { "enum": ["confirmed", "unconfirmed"] },
+          "startTime": { "oneOf": [{ "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }, { "type": "null" }] },
+          "title": { "type": "string", "minLength": 1 },
+          "type": { "enum": ["MUSIC SHOW", "LIVE", "CONTENT", "EVENT", "RELEASE"] },
+          "venue": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "sourceUrl": { "type": "string", "format": "uri", "pattern": "^https://" }
+        },
+        "allOf": [
+          { "if": { "properties": { "date": { "type": "null" } } }, "then": { "properties": { "dateStatus": { "const": "unconfirmed" } } } },
+          { "if": { "properties": { "date": { "type": "string" } } }, "then": { "properties": { "dateStatus": { "const": "confirmed" } } } }
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
