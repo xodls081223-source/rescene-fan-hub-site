@@ -378,7 +378,7 @@ const newsUI = {
   period: document.querySelector('#news-period'), updated: document.querySelector('#news-updated'),
   navCount: document.querySelector('.nav-link[data-section="news"] .nav-count')
 };
-const NEWS_DATA_URL = 'https://raw.githubusercontent.com/xodls081223-source/rescene-fan-hub-news-data/main/news.json';
+const NEWS_DATA_URL = 'data/public-news.json';
 let newsArticles = [];
 
 function normalizeNewsArticles(records) {
@@ -474,7 +474,7 @@ function renderNews() {
 
 async function loadNews() {
   try {
-    const remoteUrl = new URL(NEWS_DATA_URL);
+    const remoteUrl = new URL(NEWS_DATA_URL, document.baseURI);
     remoteUrl.searchParams.set('v', String(Date.now()));
     const response = await fetch(remoteUrl, { cache: 'no-store', headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
