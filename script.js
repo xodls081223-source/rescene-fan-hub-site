@@ -226,9 +226,12 @@ function scheduleMonthKey(date) { return `${date.getFullYear()}-${String(date.ge
 function scheduleMonthLabel(date) { return new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' }).format(date); }
 function formatScheduleTimestamp(value) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '확인 시각 미기록' : new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' }).format(date);
+  return Number.isNaN(date.getTime()) ? '확인 시각 미기록' : new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' }).format(date);
 }
-function scheduleTime(event) { return event.startTime ? event.startTime + ' KST' : ''; }
+function scheduleTime(event) {
+  if (!event.startTime) return '';
+  return event.endTime ? `${event.startTime}–${event.endTime} KST` : `${event.startTime} KST`;
+}
 function scheduleIsUndated(event) { return event.dateStatus === 'unconfirmed' || !event.date; }
 function scheduleCompare(a, b) {
   const date = (a.date || '9999-12-31').localeCompare(b.date || '9999-12-31');
@@ -276,11 +279,12 @@ function showScheduleDetail(event) {
   top.append(eyebrow, badge);
 
   const title = document.createElement('h3'); title.textContent = event.title;
+  const description = typeof event.description === 'string' ? event.description.trim() : '';
 
   const facts = document.createElement('dl'); facts.className = 'schedule-detail-facts';
   const rows = [
     ['날짜', event.date ? scheduleDateLabel(event.date, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Seoul' }) : '미정'],
-    ['시간', event.startTime ? event.startTime + ' KST' : '미정'],
+    ['시간', scheduleTime(event) || '미정'],
     ['일정 구분', scheduleCategoryLabels[event.category]],
     ['레거시 유형', event.type],
     ['장소', event.venue || '미정']
@@ -288,7 +292,7 @@ function showScheduleDetail(event) {
   if (event.status && event.status !== 'confirmed') {
     rows.push(['상태', ({ tentative: '예정', canceled: '취소', postponed: '연기' })[event.status] || event.status]);
   }
-  rows.push(['마지막 확인', event.lastVerifiedAt ? formatScheduleTimestamp(event.lastVerifiedAt) : '확인 시각 미기록']);
+  rows.push(['마지막 확인', event.lastVerifiedAt ? formatScheduleTimestamp(event.lastVerifiedAt) + ' KST' : '확인 시각 미기록']);
   rows.forEach(([label, value]) => {
     const fact = document.createElement('div'); fact.className = 'schedule-fact';
     const term = document.createElement('dt'); term.textContent = label;
@@ -296,7 +300,13 @@ function showScheduleDetail(event) {
     if (value === '미정') detail.classList.add('is-unconfirmed');
     fact.append(term, detail); facts.append(fact);
   });
-  card.append(top, title, facts);
+  card.append(top, title);
+  if (description) {
+    const paragraph = document.createElement('p'); paragraph.className = 'schedule-detail-description';
+    paragraph.textContent = description;
+    card.append(paragraph);
+  }
+  card.append(facts);
   if (isSafeHttpsUrl(event.sourceUrl)) {
     const footer = document.createElement('div'); footer.className = 'schedule-detail-footer';
     const host = document.createElement('span'); host.className = 'schedule-detail-source';
@@ -601,16 +611,20 @@ function normalizeScheduleEvent(event) {
   if (!event || typeof event !== 'object') return null;
   const validDate = event.date === null || (typeof event.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(event.date) && !Number.isNaN(Date.parse(event.date + 'T00:00:00Z')) && new Date(event.date + 'T00:00:00Z').toISOString().slice(0, 10) === event.date);
   const validDateStatus = event.dateStatus === 'confirmed' || event.dateStatus === 'unconfirmed';
-  const validTime = event.startTime === null || (typeof event.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(event.startTime));
+  const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const validTime = event.startTime === null || (typeof event.startTime === 'string' && timePattern.test(event.startTime));
+  const endTime = event.endTime === undefined ? null : event.endTime;
+  const validEndTime = endTime === null || (typeof endTime === 'string' && timePattern.test(endTime) && typeof event.startTime === 'string' && endTime > event.startTime);
+  const validDescription = event.description === undefined || event.description === null || typeof event.description === 'string';
   const validCategory = typeof event.category === 'string' && Object.hasOwn(scheduleCategoryTypes, event.category);
   const validMembers = Array.isArray(event.members) && event.members.every((member) => scheduleMembers.has(member)) && new Set(event.members).size === event.members.length;
   const validStatus = ['confirmed', 'tentative', 'canceled', 'postponed'].includes(event.status);
   const validVerifiedAt = event.lastVerifiedAt === null || (typeof event.lastVerifiedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(event.lastVerifiedAt) && !Number.isNaN(Date.parse(event.lastVerifiedAt)));
-  if (typeof event.id !== 'string' || !event.id.trim() || typeof event.title !== 'string' || !event.title.trim() || !validCategory || !scheduleTypes.has(event.type) || scheduleCategoryTypes[event.category] !== event.type || !validMembers || !validStatus || !validDate || !validDateStatus || !validTime || (event.endTime !== null && (typeof event.endTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.endTime))) || !validVerifiedAt || !isSafeHttpsUrl(event.sourceUrl) || (event.venue !== null && typeof event.venue !== 'string')) return null;
+  if (typeof event.id !== 'string' || !event.id.trim() || typeof event.title !== 'string' || !event.title.trim() || !validCategory || !scheduleTypes.has(event.type) || scheduleCategoryTypes[event.category] !== event.type || !validMembers || !validStatus || !validDate || !validDateStatus || !validTime || !validEndTime || !validDescription || !validVerifiedAt || !isSafeHttpsUrl(event.sourceUrl) || (event.venue !== null && typeof event.venue !== 'string')) return null;
   return {
     id: event.id.trim(), date: event.date,
     dateStatus: event.date ? (event.dateStatus === 'unconfirmed' ? 'unconfirmed' : 'confirmed') : 'unconfirmed',
-    startTime: event.startTime, endTime: event.endTime, title: event.title.trim(), type: event.type,
+    startTime: event.startTime, endTime, title: event.title.trim(), type: event.type,
     category: event.category, members: event.members, status: event.status,
     venue: event.venue ? event.venue.trim() : null, sourceUrl: event.sourceUrl,
     description: typeof event.description === 'string' ? event.description : null,

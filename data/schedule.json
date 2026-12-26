@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "timezone": "Asia/Seoul",
-  "updatedAt": "2026-12-26T05:50:13Z",
+  "updatedAt": "2026-12-26T06:18:22Z",
   "events": [
     {
       "id": "rescene-pulse-fansign-music-and-drama-2027-01-31",
@@ -16,7 +16,7 @@
       "venue": null,
       "status": "confirmed",
       "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b18cece747b5028ef00bf3f",
-      "description": null,
+      "description": "Mnet Plus 공식 공지 기준 2027년 1월 31일(일) 오후 6시(KST) 진행. 응모 기간은 2026년 12월 14일(월) 15:00 ~ 12월 16일(수) 23:59(KST), 판매처는 뮤직앤드라마.",
       "lastVerifiedAt": null
     },
     {
@@ -28,11 +28,11 @@
       "endTime": null,
       "category": "CONCERT",
       "type": "LIVE",
-      "members": [],
+      "members": ["WONI", "LIV", "MINAMI", "MAY", "ZENA"],
       "venue": "Olympic Hall, Olympic Park, Seoul",
       "status": "confirmed",
       "sourceUrl": "https://news.coupang.com/archives/68452/",
-      "description": null,
+      "description": "THE MUZE ENTERTAINMENT 공식 공지 및 쿠팡플레이 보도자료 기준 2027년 2월 19일(금)~21일(일) 서울 송파구 올림픽공원 올림픽홀에서 개최. 예매는 Coupang Play / NOL World.",
       "lastVerifiedAt": null
     },
     {
@@ -44,11 +44,11 @@
       "endTime": null,
       "category": "CONCERT",
       "type": "LIVE",
-      "members": [],
+      "members": ["WONI", "LIV", "MINAMI", "MAY", "ZENA"],
       "venue": "Olympic Hall, Olympic Park, Seoul",
       "status": "confirmed",
       "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b0670f0acb5d4273a5e964d",
-      "description": null,
+      "description": "THE MUZE ENTERTAINMENT 공식 공지 및 쿠팡플레이 보도자료 기준 2027년 2월 19일(금)~21일(일) 서울 송파구 올림픽공원 올림픽홀에서 개최. 예매는 Coupang Play / NOL World.",
       "lastVerifiedAt": null
     },
     {
@@ -60,11 +60,11 @@
       "endTime": null,
       "category": "CONCERT",
       "type": "LIVE",
-      "members": [],
+      "members": ["WONI", "LIV", "MINAMI", "MAY", "ZENA"],
       "venue": "Olympic Hall, Olympic Park, Seoul",
       "status": "confirmed",
       "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6b0670f0acb5d4273a5e964d",
-      "description": null,
+      "description": "THE MUZE ENTERTAINMENT 공식 공지 및 쿠팡플레이 보도자료 기준 2027년 2월 19일(금)~21일(일) 서울 송파구 올림픽공원 올림픽홀에서 개최. 예매는 Coupang Play / NOL World.",
       "lastVerifiedAt": null
     },
     {
@@ -80,8 +80,8 @@
       "venue": "KBS Hall, Seoul",
       "status": "confirmed",
       "sourceUrl": "https://www.newsen.com/news_view.php?code=100100&uid=202612170810102410",
-      "description": "KBS 공식 편성: 12월 26일 21:20 생방송. Woni와 Minami의 시상자 참여가 발표됨.",
-      "lastVerifiedAt": "2026-12-26T05:50:13Z"
+      "description": "KBS 2TV 생방송. 12월 26일 오후 9시 20분 서울 여의도 KBS홀에서 개최. 신동엽·성시경·나연 MC, WONI·MINAMI 시상자 참여.",
+      "lastVerifiedAt": "2026-12-26T06:18:22Z"
     },
     {
       "id": "rescene-jeonchamsi-episode-430-2026-12-26",
@@ -96,8 +96,8 @@
       "venue": null,
       "status": "confirmed",
       "sourceUrl": "https://m.imbc.com/program/1003594100000100000?s=09",
-      "description": "MBC 공식 프로그램 페이지의 430회 예고 및 방송일.",
-      "lastVerifiedAt": "2026-12-26T05:50:13Z"
+      "description": "MBC 공식 프로그램 페이지 기준 2026년 12월 26일(토) 밤 11시 10분 430회 방송.",
+      "lastVerifiedAt": "2026-12-26T06:18:22Z"
     },
     {
       "id": "rescene-minami-mbc-entertainment-awards-2026-12-29",
@@ -112,8 +112,8 @@
       "venue": "상암 MBC 신사옥",
       "status": "confirmed",
       "sourceUrl": "https://program.imbc.com/Enews/Detail/2026ent?idx=527409",
-      "description": "MBC 공식 보도자료에서 방송 시각과 MINAMI의 MC, WONI의 시상자 참여를 확인.",
-      "lastVerifiedAt": "2026-12-26T05:50:13Z"
+      "description": "MBC 보도자료 기준 12월 29일(화) 밤 8시 50분 방송. 전현무·장도연·MINAMI MC, WONI 시상자 참여.",
+      "lastVerifiedAt": "2026-12-26T06:18:22Z"
     },
     {
       "id": "rescene-mbc-gayo-daejejeon-2026-12-31",
@@ -128,8 +128,8 @@
       "venue": null,
       "status": "confirmed",
       "sourceUrl": "https://program.imbc.com/Enews/Detail/2026gayo?idx=528027",
-      "description": "MBC 공식 라인업에 RESCENE 포함, 방송 시각 20:50.",
-      "lastVerifiedAt": "2026-12-26T05:50:13Z"
+      "description": "MBC 보도자료 기준 12월 31일(목) 밤 8시 50분 방송. 37팀 라인업에 RESCENE 포함.",
+      "lastVerifiedAt": "2026-12-26T06:18:22Z"
     }
   ]
 }
