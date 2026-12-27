@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "series": [],
+  "channels": [
+    {
+      "id": "rescene-official-youtube",
+      "name": "RESCENE Official YouTube",
+      "platform": "youtube"
+    },
+    {
+      "id": "rescene-official-mnetplus",
+      "name": "RESCENE Official Mnet Plus",
+      "platform": "mnetplus"
+    },
+    {
+      "id": "rescene-official-x",
+      "name": "RESCENE Official X",
+      "platform": "x"
+    },
+    {
+      "id": "chosun-press",
+      "name": "Chosun",
+      "platform": "press"
+    }
+  ],
+  "members": [
+    { "id": "woni", "name": "WONI" },
+    { "id": "liv", "name": "LIV" },
+    { "id": "minami", "name": "MINAMI" },
+    { "id": "may", "name": "MAY" },
+    { "id": "zena", "name": "ZENA" }
+  ],
+  "items": [
+    {
+      "id": "pulse-concept-trailer",
+      "title": "PULSE Concept Trailer",
+      "mediaLabel": "PULSE · CONCEPT TRAILER",
+      "mediaType": "video",
+      "category": "original",
+      "platform": "youtube",
+      "publishedAt": "2026-10-22",
+      "seriesId": null,
+      "channelId": "rescene-official-youtube",
+      "memberIds": [],
+      "thumbnail": "assets/pulse-concept-trailer-thumb.jpg",
+      "altText": "RESCENE PULSE 공식 콘셉트 트레일러 썸네일",
+      "source": "RESCENE Official YouTube",
+      "sourceUrl": "https://www.youtube.com/watch?v=JCdkBe3d2b8",
+      "videoId": "JCdkBe3d2b8",
+      "surfaces": ["content-explorer", "media-archive"]
+    },
+    {
+      "id": "pulse-concept-photo-a-woni",
+      "title": "PULSE Concept Photo A · WONI",
+      "mediaType": "photo",
+      "category": "original",
+      "platform": "mnetplus",
+      "publishedAt": null,
+      "seriesId": null,
+      "channelId": "rescene-official-mnetplus",
+      "memberIds": ["woni"],
+      "thumbnail": "assets/pulse-woni-official.jpg",
+      "source": "RESCENE Official Mnet Plus",
+      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6ad5d55f71a55b46a7487eb5",
+      "videoId": null,
+      "surfaces": ["content-explorer"]
+    },
+    {
+      "id": "pulse-concept-photo-a-liv",
+      "title": "PULSE Concept Photo A · LIV",
+      "mediaType": "photo",
+      "category": "original",
+      "platform": "mnetplus",
+      "publishedAt": null,
+      "seriesId": null,
+      "channelId": "rescene-official-mnetplus",
+      "memberIds": ["liv"],
+      "thumbnail": "assets/pulse-liv-official.jpg",
+      "source": "RESCENE Official Mnet Plus",
+      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6ad5d5c471a55b46a7487eb9",
+      "videoId": null,
+      "surfaces": ["content-explorer"]
+    },
+    {
+      "id": "pulse-concept-photo-a-minami",
+      "title": "PULSE Concept Photo A · MINAMI",
+      "mediaType": "photo",
+      "category": "original",
+      "platform": "mnetplus",
+      "publishedAt": null,
+      "seriesId": null,
+      "channelId": "rescene-official-mnetplus",
+      "memberIds": ["minami"],
+      "thumbnail": "assets/pulse-minami-official.jpg",
+      "source": "RESCENE Official Mnet Plus",
+      "sourceUrl": "https://artist.mnetplus.world/main/stg/rescene-official/contents/6ad5d61471a55b46a7487ebd",
+      "videoId": null,
+      "surfaces": ["content-explorer"]
+    },
+    {
+      "id": "pulse-concept-photo-a-may",
+      "title": "PULSE Concept Photo A · MAY",
+      "mediaType": "photo",
+      "category": "original",
+      "platform": "x",
+      "publishedAt": null,
+      "seriesId": null,
+      "channelId": "rescene-official-x",
+      "memberIds": ["may"],
+      "thumbnail": "assets/pulse-may-official.jpg",
+      "source": "RESCENE Official X",
+      "sourceUrl": "https://x.com/RESCENEofficial/status/2112107234238898209",
+      "videoId": null,
+      "surfaces": ["content-explorer"]
+    },
+    {
+      "id": "pulse-concept-photo-a-zena",
+      "title": "PULSE Concept Photo A · ZENA",
+      "mediaType": "photo",
+      "category": "original",
+      "platform": "x",
+      "publishedAt": null,
+      "seriesId": null,
+      "channelId": "rescene-official-x",
+      "memberIds": ["zena"],
+      "thumbnail": "assets/pulse-zena-official.jpg",
+      "source": "RESCENE Official X",
+      "sourceUrl": "https://x.com/RESCENEofficial/status/2112107486152982850",
+      "videoId": null,
+      "surfaces": ["content-explorer"]
+    },
+    {
+      "id": "pulse-group-concept-photo",
+      "title": "PULSE · GROUP CONCEPT",
+      "mediaLabel": "PULSE · GROUP CONCEPT",
+      "mediaType": "photo",
+      "category": null,
+      "platform": "press",
+      "publishedAt": null,
+      "seriesId": null,
+      "channelId": "chosun-press",
+      "memberIds": [],
+      "thumbnail": "assets/pulse-group-media.jpg",
+      "altText": "RESCENE PULSE 단체 콘셉트 사진",
+      "source": "Chosun",
+      "sourceUrl": "https://www.chosun.com/english/kpop-culture-en/2026/10/20/Z54D62EQNFFS7P4JP2CRDUBST4/",
+      "videoId": null,
+      "surfaces": ["media-archive"]
+    },
+    {
+      "id": "pulse-concept-photo-press",
+      "title": "PULSE · CONCEPT PHOTO",
+      "mediaLabel": "PULSE · CONCEPT PHOTO",
+      "mediaType": "photo",
+      "category": null,
+      "platform": "press",
+      "publishedAt": null,
+      "seriesId": null,
+      "channelId": "chosun-press",
+      "memberIds": [],
+      "thumbnail": "assets/pulse-group-hero.jpg",
+      "altText": "RESCENE PULSE 단체 콘셉트 사진",
+      "source": "Chosun",
+      "sourceUrl": "https://www.chosun.com/english/kpop-culture-en/2026/10/20/Z54D62EQNFFS7P4JP2CRDUBST4/",
+      "videoId": null,
+      "surfaces": ["media-archive"]
+    }
+  ]
+}

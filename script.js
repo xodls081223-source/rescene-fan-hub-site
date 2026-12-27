@@ -39,7 +39,7 @@ const sectionObserver = new IntersectionObserver((entries) => {
 sections.forEach((section) => sectionObserver.observe(section));
 
 // Verified PULSE items currently available in the local asset archive.
-const contentItems = [
+let contentItems = [
   { title: 'PULSE Concept Trailer', category: 'original', thumbnail: 'assets/pulse-concept-trailer-thumb.jpg', source: 'RESCENE Official YouTube', sourceUrl: 'https://www.youtube.com/watch?v=JCdkBe3d2b8', date: '2026-10-22', members: [] },
   { title: 'PULSE Concept Photo A · WONI', category: 'original', thumbnail: 'assets/pulse-woni-official.jpg', source: 'RESCENE Official Mnet Plus', sourceUrl: 'https://artist.mnetplus.world/main/stg/rescene-official/contents/6ad5d55f71a55b46a7487eb5', date: null, members: ['WONI'] },
   { title: 'PULSE Concept Photo A · LIV', category: 'original', thumbnail: 'assets/pulse-liv-official.jpg', source: 'RESCENE Official Mnet Plus', sourceUrl: 'https://artist.mnetplus.world/main/stg/rescene-official/contents/6ad5d5c471a55b46a7487eb9', date: null, members: ['LIV'] },
@@ -123,6 +123,101 @@ document.querySelector('#explorer-reset').addEventListener('click', () => {
   renderContentExplorer();
 });
 renderContentExplorer();
+
+const platformFilters = document.querySelectorAll('.platform-filter');
+let activeMediaPlatform = 'all';
+function mediaCardPlatform(card) {
+  if (card.dataset.platform) return card.dataset.platform;
+  const host = new URL(card.href).hostname.toLowerCase().replace(/^www\./, '');
+  if (host === 'youtube.com' || host === 'youtu.be') return 'youtube';
+  if (host === 'music.youtube.com') return 'youtube-music';
+  if (host === 'tiktok.com') return 'tiktok';
+  if (host === 'instagram.com') return 'instagram';
+  if (host === 'x.com' || host === 'twitter.com') return 'x';
+  if (host === 'spotify.com' || host.endsWith('.spotify.com')) return 'spotify';
+  return '';
+}
+function renderMediaArchive(items) {
+  const mediaGrid = document.querySelector('#media-grid');
+  const mediaItems = items.filter((item) => item.surfaces.includes('media-archive'));
+  mediaGrid.replaceChildren();
+  if (!mediaItems.length) {
+    showMediaArchiveEmpty('아직 등록된 미디어가 없습니다.');
+    return;
+  }
+  mediaItems.forEach((item) => {
+    const card = document.createElement('a');
+    card.className = 'media-card';
+    card.href = item.sourceUrl;
+    card.target = '_blank';
+    card.rel = 'noopener noreferrer';
+    card.dataset.platform = item.platform;
+    card.hidden = activeMediaPlatform !== 'all' && activeMediaPlatform !== item.platform;
+    const image = document.createElement('img');
+    image.src = item.thumbnail;
+    image.alt = item.altText || item.title;
+    image.loading = 'lazy';
+    const play = document.createElement('span');
+    play.className = 'play';
+    play.textContent = item.mediaType === 'video' ? '▶' : '↗';
+    const label = document.createElement('span');
+    label.className = 'media-label';
+    label.textContent = item.mediaLabel || item.title;
+    card.append(image, play, label);
+    mediaGrid.append(card);
+  });
+  applyMediaArchiveFilter();
+}
+function showMediaArchiveEmpty(message) {
+  const mediaGrid = document.querySelector('#media-grid');
+  let status = mediaGrid.querySelector('.media-empty');
+  if (!status) {
+    status = document.createElement('div');
+    status.className = 'media-empty';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    mediaGrid.append(status);
+  }
+  status.textContent = message;
+}
+function applyMediaArchiveFilter() {
+  const cards = [...document.querySelectorAll('.editorial-media .media-card')];
+  cards.forEach((card) => {
+    card.hidden = activeMediaPlatform !== 'all' && mediaCardPlatform(card) !== activeMediaPlatform;
+  });
+  if (!cards.some((card) => !card.hidden)) {
+    showMediaArchiveEmpty(cards.length ? '선택한 플랫폼의 미디어가 없습니다.' : '아직 등록된 미디어가 없습니다.');
+  } else {
+    document.querySelector('#media-grid .media-empty')?.remove();
+  }
+}
+platformFilters.forEach((button) => button.addEventListener('click', () => {
+  activeMediaPlatform = button.dataset.platform;
+  platformFilters.forEach((item) => {
+    const active = item === button;
+    item.classList.toggle('active', active);
+    item.setAttribute('aria-pressed', String(active));
+  });
+  applyMediaArchiveFilter();
+}));
+
+// Keep the inline records as a file:// preview fallback; HTTP previews use the normalized JSON file.
+fetch('data/media-archive.json')
+  .then((response) => {
+    if (!response.ok) throw new Error('Media archive data unavailable');
+    return response.json();
+  })
+  .then((archive) => {
+    const memberNames = new Map(archive.members.map((member) => [member.id, member.name]));
+    contentItems = archive.items.filter((item) => item.surfaces.includes('content-explorer')).map((item) => ({
+      ...item,
+      date: item.publishedAt,
+      members: item.memberIds.map((memberId) => memberNames.get(memberId)).filter(Boolean)
+    }));
+    renderContentExplorer();
+    renderMediaArchive(archive.items);
+  })
+  .catch(() => showMediaArchiveEmpty('미디어를 불러오지 못했습니다.'));
 
 const overlay = document.querySelector('.search-overlay');
 const searchInput = document.querySelector('#search-input');
